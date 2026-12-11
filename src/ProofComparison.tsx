@@ -188,43 +188,75 @@ function MathlibReader({ comparison }: { comparison: Comparison }) {
 
 export default function ProofComparison({ comparison, showStatement = false }: { comparison: Comparison; showStatement?: boolean }) {
   const componentId = useId().replace(/:/g, '')
-  const [route, setRoute] = useState<'A' | 'B'>('A')
+  const [route, setRoute] = useState<'A' | 'B' | 'C'>('A')
+  const routeChoices = comparison.mathcompRoute ? ['A', 'C', 'B'] as const : ['A', 'B'] as const
   useEffect(() => { setRoute('A') }, [comparison.id])
 
   function routeKey(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    const next = route === 'A' ? 'B' : 'A'
+    const currentIndex = routeChoices.findIndex((choice) => choice === route)
+    const offset = event.key === 'ArrowRight' ? 1 : -1
+    const next = routeChoices[(currentIndex + offset + routeChoices.length) % routeChoices.length]
     setRoute(next)
     document.getElementById(`${componentId}-tab-${next}`)?.focus()
   }
 
-  return <div className="proof-comparison" aria-label="Mathlib and alternative proof comparison">
+  function routeTitle(choice: typeof routeChoices[number]) {
+    if (choice === 'A') return 'Mathlib Route'
+    if (choice === 'B') return 'Alternative Route'
+    return 'MathComp Route'
+  }
+
+  function routeProof(choice: typeof routeChoices[number]) {
+    if (choice === 'A') return comparison.proofA
+    if (choice === 'B') return comparison.proofB
+    return comparison.mathcompRoute!.informalProof
+  }
+
+  return <div className="proof-comparison" aria-label="Proof route comparison">
     {showStatement && <div className="proof-comparison-statement"><span>Statement in this comparison</span><MathText text={comparison.statement} /></div>}
     <section className="proof-comparison-section" aria-label="Difficulty comparison">
-      <div className="proof-comparison-evidence"><p>{comparison.evidence}</p>
+      <div className="proof-comparison-evidence">
+        {comparison.evidenceBullets?.length ? <ul className="proof-comparison-evidence-list">
+          {comparison.evidenceBullets.map((bullet) => <li key={bullet}><MathText text={bullet} /></li>)}
+        </ul> : comparison.evidence.split(/\n\s*\n/).map((paragraph, index) =>
+          <p key={index}><MathText text={paragraph} /></p>)}
+        {Boolean(comparison.evidenceBullets?.length) && <p><MathText text={comparison.evidence} /></p>}
         {comparison.evidenceLinks.length > 0 && <p>{comparison.evidenceLinks.map((link) => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} <ExternalLink size={12} aria-hidden="true" /></a>)}</p>}
       </div>
     </section>
     <div className="route-picker"><span className="route-picker-label">Proof approach</span>
-      <div className={`route-tabs route-${route.toLowerCase()}`} role="tablist" aria-label="Proof approach">
+      <div className={`route-tabs route-count-${routeChoices.length} route-${route.toLowerCase()}`} role="tablist" aria-label="Proof approach">
         <span className="route-tabs-indicator" aria-hidden="true" />
-        {(['A', 'B'] as const).map((choice) => <button key={choice} id={`${componentId}-tab-${choice}`} type="button" role="tab"
+        {routeChoices.map((choice) => <button key={choice} id={`${componentId}-tab-${choice}`} type="button" role="tab"
           aria-selected={route === choice} aria-controls={`${componentId}-panel-${choice}`} tabIndex={route === choice ? 0 : -1}
-          onKeyDown={routeKey} onClick={() => setRoute(choice)}>{choice === 'A' ? 'Mathlib Route' : 'Alternative Route'}</button>)}
+          onKeyDown={routeKey} onClick={() => setRoute(choice)}>{routeTitle(choice)}</button>)}
       </div>
     </div>
-    {(['A', 'B'] as const).map((choice) => <section key={choice} id={`${componentId}-panel-${choice}`} role="tabpanel"
+    {routeChoices.map((choice) => <section key={choice} id={`${componentId}-panel-${choice}`} role="tabpanel"
       aria-labelledby={`${componentId}-tab-${choice}`} className="proof-route-panel" hidden={route !== choice}>
       {route === choice && <>
-        <h3>Informal proof</h3><Paragraphs text={choice === 'A' ? comparison.proofA : comparison.proofB} />
-        <div className="proof-comparison-formal"><h3>{choice === 'A' ? 'Formal Proof from Mathlib' : comparison.formalProofVerified ? 'Formal proof' : 'Formal proof sketch'}</h3>
+        <h3>Informal proof</h3><Paragraphs text={routeProof(choice)} />
+        <div className="proof-comparison-formal"><h3>{choice === 'A' ? 'Formal Proof from Mathlib'
+          : choice === 'B' ? comparison.formalProofVerified ? 'Formal proof' : 'Formal proof sketch'
+            : comparison.mathcompRoute!.formalProofVerified ? 'Formal Rocq proof' : 'Formal Rocq proof sketch'}</h3>
           {choice === 'A' ? <>
             {comparison.scope && <p className="proof-comparison-scope"><MathText text={comparison.scope} /></p>}
             <MathlibReader key={comparison.id} comparison={comparison} />
-          </> : <>
+          </> : choice === 'B' ? <>
             {comparison.formalProofScope && <p className="proof-comparison-scope"><MathText text={comparison.formalProofScope} /></p>}
             <pre className="proof-comparison-code proof-sketch"><code>{comparison.formalSketch}</code></pre>
+          </> : <>
+            {comparison.mathcompRoute!.formalProofScope && <p className="proof-comparison-scope"><MathText text={comparison.mathcompRoute!.formalProofScope} /></p>}
+            {comparison.mathcompRoute!.sourceLinks.length > 0 && <div className="mathlib-code-heading">
+              <div className="mathlib-code-title"><span>THEOREM SOURCE</span><strong>{comparison.mathcompRoute!.theoremName}</strong></div>
+              <a href={comparison.mathcompRoute!.sourceLinks[0].url} target="_blank" rel="noreferrer">{comparison.mathcompRoute!.sourceLinks[0].label} <ExternalLink size={13} aria-hidden="true" /></a>
+            </div>}
+            <pre className="proof-comparison-code proof-sketch"><code>{comparison.mathcompRoute!.formalProof}</code></pre>
+            {comparison.mathcompRoute!.sourceLinks.length > 1 && <p className="mathcomp-route-sources">
+              <span>Supporting sources</span>{comparison.mathcompRoute!.sourceLinks.slice(1).map((link) => <a key={link.url} href={link.url} target="_blank" rel="noreferrer">{link.label} <ExternalLink size={12} aria-hidden="true" /></a>)}
+            </p>}
           </>}
         </div>
       </>}

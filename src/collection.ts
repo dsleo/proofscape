@@ -77,7 +77,7 @@ export const loadComparisons = () => cachedJson<ProofComparisons>(dataUrl('proof
 export const loadItems = (dataset: string): Promise<Item[]> => dataset === 'proofscape-mathlib'
   ? loadComparisons().then(({ records }) => records.map((record) => ({
       id: `proofscape:${record.id}`, kind: 'comparison', dataset, title: record.name,
-      statement: record.statement, source_id: record.id, categories: [], n_proofs: 2,
+      statement: record.statement, source_id: record.id, categories: [], n_proofs: 2 + Number(Boolean(record.mathcompRoute)),
       record_file: `comparison:${record.id}`,
     })))
   : cachedJson<{ items: Item[] }>(dataUrl(`index-${dataset}.json`)).then((part) => part.items)

@@ -12,7 +12,7 @@ type SourceId = 'proofwiki-math' | 'Nemotron-Math-Proofs-v2' | 'NuminaMath-LEAN-
 // What each corpus really is, said where a reader chooses between them.
 const sources: { id: SourceId; label: string; badge: string; blurb: string; featured?: string }[] = [
   { id: 'proofscape-mathlib', label: 'Mathlib comparisons', badge: 'Curated proof routes',
-    blurb: 'Statements paired with two informal proofs, the Mathlib argument and an alternative formal sketch, for comparing their formalization.' },
+    blurb: 'Statements paired with informal proof routes, the Mathlib argument, and available formal proofs from related libraries.' },
   { id: 'proofwiki-math', label: 'ProofWiki', badge: 'Written by people', featured: "Pythagoras's Theorem",
     blurb: 'Theorems and the proofs contributors wrote for them on ProofWiki. Several proofs of one statement are often genuinely different arguments.' },
   { id: 'Nemotron-Math-Proofs-v2', label: 'Nemotron', badge: 'AI-generated',
